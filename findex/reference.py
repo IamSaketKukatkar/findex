@@ -37,20 +37,33 @@ class Reference:
         self.tokens: list[dict[str, list[tuple[str, int]]]] = [
             {name: analyzer.terms(text) for name, text in fields.items()} for _, fields in docs
         ]
+        # Remembering answers does not change them; it only keeps the tests quick.
+        self._memo: dict[tuple, float] = {}
 
     # -- statistics, straight from the definitions -------------------------
     def _lengths(self, name: str) -> list[int]:
         return [len(doc.get(name, ())) for doc in self.tokens]
 
     def _n(self, name: str) -> int:
-        return sum(1 for length in self._lengths(name) if length > 0)
+        key = ("n", name)
+        if key not in self._memo:
+            self._memo[key] = sum(1 for length in self._lengths(name) if length > 0)
+        return int(self._memo[key])
 
     def _avgdl(self, name: str) -> float:
-        n = self._n(name)
-        return sum(self._lengths(name)) / n if n else 0.0
+        key = ("avgdl", name)
+        if key not in self._memo:
+            n = self._n(name)
+            self._memo[key] = sum(self._lengths(name)) / n if n else 0.0
+        return self._memo[key]
 
     def _df(self, name: str, term: str) -> int:
-        return sum(1 for doc in self.tokens if any(t == term for t, _ in doc.get(name, ())))
+        key = ("df", name, term)
+        if key not in self._memo:
+            self._memo[key] = sum(
+                1 for doc in self.tokens if any(t == term for t, _ in doc.get(name, ()))
+            )
+        return int(self._memo[key])
 
     def _idf(self, name: str, term: str) -> float:
         n = self._n(name)

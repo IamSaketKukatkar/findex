@@ -261,7 +261,8 @@ class _Parser:
             if "*" in prefix:
                 raise QueryError(f"'{text}': only one '*' at the end of a word is supported")
             return _join(
-                Or, [Prefix(name, prefix, boost * self.field_boosts.get(name, 1.0)) for name in fields]
+                Or,
+                [Prefix(name, prefix, boost * self.field_boosts.get(name, 1.0)) for name in fields],
             )
         return self.words(text, fields, boost)
 

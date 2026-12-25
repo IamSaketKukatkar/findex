@@ -584,7 +584,10 @@ def _merge_segments(readers: list[SegmentReader], final: str) -> None:
                     merged.extend(source)
                 else:
                     merged.extend(
-                        array("I", [length for length, new in zip(source, remap, strict=True) if new >= 0])
+                        array(
+                            "I",
+                            [length for length, new in zip(source, remap, strict=True) if new >= 0],
+                        )
                     )
             lens[name] = merged
             field_docs[name] = sum(1 for length in merged if length)

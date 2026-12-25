@@ -55,6 +55,7 @@ DELETE_MAGIC = b"FDXD"
 BLOCK = 128  # postings per block
 DICT_BLOCK = 32  # terms per dictionary block
 STORED_CHUNK = 16 * 1024  # raw bytes of stored documents per compressed chunk
+MAX_CHUNK_BYTES = 1 << 30  # refuse to unpack more than this from one chunk
 END = 0x7FFFFFFF  # "no more documents"
 MAX_DOCS = END - 1
 
@@ -243,9 +244,7 @@ class TermsWriter:
 
     def add_count(self, key: str, count: int) -> None:
         """Add a dictionary-only entry (used for the suggestion words)."""
-        self._entry(
-            key.encode("utf-8"), encode_varints([count, 0]), len(self._doc), self._pos_off
-        )
+        self._entry(key.encode("utf-8"), encode_varints([count, 0]), len(self._doc), self._pos_off)
 
     def _entry(self, key: bytes, body: bytes, doc_start: int, pos_start: int) -> None:
         if self.terms and key <= self._prev_key:
@@ -263,9 +262,7 @@ class TermsWriter:
             shared = 0
             while shared < limit and prev[shared] == key[shared]:
                 shared += 1
-        self._block.append(
-            encode_varints([shared, len(key) - shared]) + key[shared:] + body
-        )
+        self._block.append(encode_varints([shared, len(key) - shared]) + key[shared:] + body)
         self._prev_key = key
         self.terms += 1
         if len(self._block) == DICT_BLOCK:
@@ -342,8 +339,10 @@ def write_lens(out: SegmentFile, lens: dict[str, array]) -> list[str]:
 
 def write_deletes(path: str, docs: list[int]) -> None:
     """Atomically write the list of deleted document numbers of one segment."""
-    body = DELETE_MAGIC + _varint(len(docs)) + encode_varints(
-        [b - a for a, b in zip([-1, *docs], docs, strict=False)]
+    body = (
+        DELETE_MAGIC
+        + _varint(len(docs))
+        + encode_varints([b - a for a, b in zip([-1, *docs], docs, strict=False)])
     )
     data = body + zlib.crc32(body).to_bytes(4, "little")
     tmp = path + ".tmp"
@@ -533,6 +532,50 @@ class Postings:
             yield self._docs, decode_run(self._tfraw, self._n), raw
 
 
+class BlockReader:
+    """Hands out a term's postings in document-number windows, whole slices at a time.
+
+    ``next_doc`` is the first document not handed out yet (``END`` when done).
+    """
+
+    __slots__ = ("next_doc", "_p", "_i")
+
+    def __init__(self, postings: Postings) -> None:
+        self._p = postings
+        postings._load(0)
+        self._i = 0
+        self.next_doc = postings._docs[0]
+
+    def take(self, limit: int) -> list[tuple[list[int], list[int]]]:
+        """All unread postings with document < ``limit`` as (documents, term counts) slices."""
+        p = self._p
+        out = []
+        while True:
+            docs = p._docs
+            i = self._i
+            tfs = p._tfs
+            if tfs is None:
+                tfs = p._tfs = decode_run(p._tfraw, p._n)
+            if docs[-1] < limit:
+                out.append((docs[i:], tfs[i:]) if i else (docs, tfs))
+                b = p._blk + 1
+                if b >= p._nblk:
+                    self.next_doc = END
+                    return out
+                p._load(b)
+                self._i = 0
+                if p._docs[0] >= limit:
+                    self.next_doc = p._docs[0]
+                    return out
+            else:
+                j = bisect_left(docs, limit, i)
+                if j > i:
+                    out.append((docs[i:j], tfs[i:j]))
+                self._i = j
+                self.next_doc = docs[j]
+                return out
+
+
 class SegmentReader:
     """Read-only view of one segment file (memory-mapped)."""
 
@@ -629,7 +672,9 @@ class SegmentReader:
             raise IndexCorruptError(f"segment {path} is damaged ({exc})") from None
         self._doc_base = self.sections["doc"][0]
         self._pos_base = self.sections["pos"][0]
-        self._block_cache: dict[int, tuple[list[tuple[bytes, TermInfo]], dict[bytes, TermInfo]]] = {}
+        self._block_cache: dict[
+            int, tuple[list[tuple[bytes, TermInfo]], dict[bytes, TermInfo]]
+        ] = {}
         self._chunk_cache: tuple[int, list[list[object]]] | None = None
         self.deleted: bytearray | None = None
         self.num_deleted = 0
@@ -641,7 +686,9 @@ class SegmentReader:
             self.num_deleted = 0
             return
         if docs[-1] >= self.num_docs:
-            raise IndexCorruptError(f"delete list of {self.name} names a document that does not exist")
+            raise IndexCorruptError(
+                f"delete list of {self.name} names a document that does not exist"
+            )
         bitmap = bytearray(self.num_docs)
         for doc in docs:
             bitmap[doc] = 1
@@ -674,7 +721,9 @@ class SegmentReader:
                 else:
                     entries.append((key, (df, doc_off, 0, pos_off, 0, ())))
         except CodecError as exc:
-            raise IndexCorruptError(f"segment {self.path} has a damaged dictionary ({exc})") from None
+            raise IndexCorruptError(
+                f"segment {self.path} has a damaged dictionary ({exc})"
+            ) from None
         result = (entries, dict(entries))
         if cache:
             if len(self._block_cache) >= 2048:
@@ -718,7 +767,11 @@ class SegmentReader:
             return cached[1]
         blob = self._mm[self._chunk_off[c] : self._chunk_off[c + 1]]
         try:
-            docs = json.loads(zlib.decompress(blob))
+            unpacker = zlib.decompressobj()
+            raw = unpacker.decompress(blob, MAX_CHUNK_BYTES)
+            if unpacker.unconsumed_tail:
+                raise ValueError(f"chunk unpacks to more than {MAX_CHUNK_BYTES} bytes")
+            docs = json.loads(raw)
         except (zlib.error, ValueError) as exc:
             raise IndexCorruptError(
                 f"segment {self.path} has a damaged stored-document chunk ({exc})"

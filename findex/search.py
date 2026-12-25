@@ -25,10 +25,12 @@ over the clauses it matches, added in the order the clauses appear.
     Each term has an upper bound on what it can add. Once k results are
     known, the terms whose bounds together cannot reach the k-th score
     ("non-essential") can no longer bring a new document into the top k on
-    their own. So only the remaining terms drive the loop, and the long
-    postings lists of common words are probed with skip pointers instead of
-    being read. A candidate is dropped as soon as its partial score plus the
-    remaining bounds cannot beat the k-th score.
+    their own. So only the remaining "essential" terms are read. Their
+    postings are added up one window of document numbers at a time (the way
+    Lucene's MaxScoreBulkScorer does it); a document whose partial score plus
+    the non-essential bounds cannot beat the k-th score is dropped without
+    looking further, and for the others the long postings lists of the
+    common words are probed with skip pointers instead of being read.
 
 Ties are broken by document number (older document first) in all three.
 """
@@ -42,12 +44,16 @@ from dataclasses import dataclass, field
 from findex import faults
 from findex.index import IndexReader
 from findex.query import And, Not, Or, Phrase, Prefix, Query, QueryError, Term, parse, parse_plain
-from findex.segment import END, SegmentReader
+from findex.segment import END, BlockReader, SegmentReader
 
 MODES = ("auto", "maxscore", "exhaustive", "tree")
 # Bounds are compared in a different order of additions than final scores.
 # Floating-point sums can differ in the last bits, so bounds get this much slack.
 _SLACK = 1.0 + 1e-9
+# MaxScore works through document numbers in windows that start small (so a
+# k-th score is known early) and double up to a cap.
+_FIRST_WINDOW = 512
+_MAX_WINDOW = 32768
 
 
 @dataclass
@@ -380,17 +386,7 @@ class Searcher:
         self.k1 = float(k1)
         self.b = float(b)
         self.default_fields = list(default_fields) if default_fields else list(reader.fields)
-        for name in self.default_fields:
-            if name not in reader.fields and reader.fields:
-                raise QueryError(
-                    f"unknown field '{name}'; this index has: {', '.join(reader.fields)}"
-                )
         self.field_boosts = dict(field_boosts or {})
-        for name in self.field_boosts:
-            if name not in reader.fields and reader.fields:
-                raise QueryError(
-                    f"unknown field '{name}'; this index has: {', '.join(reader.fields)}"
-                )
         self.max_expansions = max_expansions
 
     # -- public API ---------------------------------------------------------
@@ -619,8 +615,8 @@ class Searcher:
         shrink = 0.8 if faults.ACTIVE and "maxscore_prune" in faults.ACTIVE else 1.0
         tie_bug = bool(faults.ACTIVE) and "tie_break" in faults.ACTIVE
         for segment, base in zip(self.reader.segments, self.reader.bases, strict=True):
-            # One entry per query term present in this segment:
-            # [upper bound, postings, lens, w, k, c, order in query]
+            # One entry per query term present in this segment, smallest bound first:
+            # (upper bound, order in query, dictionary entry, lens, w, k, c)
             lists = []
             for order, (key, name, w, kk, c) in enumerate(weights):
                 info = segment.lookup(key)
@@ -634,12 +630,10 @@ class Searcher:
                     value = w * tf / (tf + kk + c * frontier[i + 1])
                     if value > bound:
                         bound = value
-                postings = segment.postings(info, counters)
-                postings.next()
-                lists.append((bound * shrink, postings, segment.lens[name], w, kk, c, order))
+                lists.append((bound * shrink, order, info, segment.lens[name], w, kk, c))
             if not lists:
                 continue
-            lists.sort(key=lambda item: item[0])  # smallest bound first
+            lists.sort(key=lambda item: item[0])
             n = len(lists)
             # prefix[i]: the most that lists 0..i can add together (with slack).
             prefix = []
@@ -647,63 +641,86 @@ class Searcher:
             for item in lists:
                 running += item[0]
                 prefix.append(running * _SLACK)
-            parts = [0.0] * len(weights)
-            dead = segment.deleted
             threshold = heap[0][0] if len(heap) >= k else -1.0
-            first = 0  # lists[first:] are essential
+            first = 0  # lists[first:] are essential, lists[:first] are only probed
             while first < n and prefix[first] <= threshold:
                 first += 1
+            # Two cursors per term: ``probes`` jump to single documents with the
+            # skip table; ``readers`` hand out the essential lists in bulk.
+            probes = [segment.postings(item[2], counters) for item in lists]
+            readers = [
+                BlockReader(segment.postings(item[2], counters)) if i >= first else None
+                for i, item in enumerate(lists)
+            ]
+            in_query_order = sorted(range(n), key=lambda i: lists[i][1])
+            dead = segment.deleted
             scored = 0
+            start = 0
+            span = _FIRST_WINDOW
             while first < n:
-                # The next candidate is the smallest document of the essential lists.
-                doc = END
-                for i in range(first, n):
-                    d = lists[i][1].doc
-                    if d < doc:
-                        doc = d
-                if doc == END:
+                nearest = min(readers[i].next_doc for i in range(first, n))  # type: ignore[union-attr]
+                if nearest == END:
                     break
-                partial = 0.0
-                used = []
-                skip = dead is not None and dead[doc]
+                if nearest > start:
+                    start = nearest
+                limit = start + span
+                # 1. Add up the essential lists for every document in the window.
+                partials: dict[int, float] = {}
+                get = partials.get
                 for i in range(first, n):
-                    item = lists[i]
-                    postings = item[1]
-                    if postings.doc == doc:
-                        if not skip:
+                    reader = readers[i]
+                    if reader.next_doc >= limit:  # type: ignore[union-attr]
+                        continue
+                    _, _, _, lens, w, kk, c = lists[i]
+                    for docs, tfs in reader.take(limit):  # type: ignore[union-attr]
+                        scored += len(docs)
+                        for doc, tf in zip(docs, tfs):  # noqa: B905 - equal lengths, hot loop
+                            partials[doc] = get(doc, 0.0) + w * tf / (tf + kk + c * lens[doc])
+                # 2. Keep the documents that could still beat the k-th score if
+                #    every non-essential term gave its maximum.
+                rest = prefix[first - 1] if first else 0.0
+                if len(heap) >= k:
+                    candidates = [
+                        doc
+                        for doc, partial in partials.items()
+                        if partial * _SLACK + rest > threshold
+                    ]
+                    candidates.sort()
+                else:
+                    candidates = sorted(partials)
+                for doc in candidates:
+                    if dead is not None and dead[doc]:
+                        continue
+                    partial = partials[doc]
+                    # 3. Probe the non-essential lists, biggest bound first, and
+                    #    give up as soon as the document cannot make it.
+                    alive = True
+                    for i in range(first - 1, -1, -1):
+                        if partial * _SLACK + prefix[i] <= threshold:
+                            alive = False
+                            break
+                        postings = probes[i]
+                        if postings.doc < doc:
+                            postings.advance(doc)
+                        if postings.doc == doc:
+                            item = lists[i]
                             tf = postings.tf()
-                            value = item[3] * tf / (tf + item[4] + item[5] * item[2][doc])
-                            parts[item[6]] = value
-                            used.append(item[6])
-                            partial += value
+                            partial += item[4] * tf / (tf + item[5] + item[6] * item[3][doc])
                             scored += 1
-                        postings.next()
-                if skip:
-                    continue
-                # Probe the non-essential lists, biggest bound first, and give
-                # up as soon as the candidate cannot beat the k-th score.
-                alive = True
-                for i in range(first - 1, -1, -1):
-                    if partial * _SLACK + prefix[i] <= threshold:
-                        alive = False
-                        break
-                    item = lists[i]
-                    postings = item[1]
-                    if postings.doc < doc:
-                        postings.advance(doc)
-                    if postings.doc == doc:
-                        tf = postings.tf()
-                        value = item[3] * tf / (tf + item[4] + item[5] * item[2][doc])
-                        parts[item[6]] = value
-                        used.append(item[6])
-                        partial += value
-                        scored += 1
-                if alive:
-                    # Final score: add the parts in query order, exactly as
-                    # the other modes do, so the floating-point result is equal.
+                    if not alive or partial * _SLACK <= threshold:
+                        continue
+                    # 4. The document may enter the top k. Compute its final score
+                    #    by adding the terms in query order, exactly as the other
+                    #    modes do, so the floating-point result is identical.
                     score = 0.0
-                    for value in parts:
-                        score += value
+                    for i in in_query_order:
+                        postings = probes[i]
+                        if postings.doc < doc:
+                            postings.advance(doc)
+                        if postings.doc == doc:
+                            item = lists[i]
+                            tf = postings.tf()
+                            score += item[4] * tf / (tf + item[5] + item[6] * item[3][doc])
                     if len(heap) < k:
                         heapq.heappush(heap, (score, -(base + doc)))
                         if len(heap) == k:
@@ -711,8 +728,10 @@ class Searcher:
                     elif score > threshold or (tie_bug and score == threshold):
                         heapq.heapreplace(heap, (score, -(base + doc)))
                         threshold = heap[0][0]
-                    while first < n and prefix[first] <= threshold:
-                        first += 1
-                for order in used:
-                    parts[order] = 0.0
+                # 5. A higher k-th score can make more lists non-essential.
+                while first < n and prefix[first] <= threshold:
+                    first += 1
+                start = limit
+                if span < _MAX_WINDOW:
+                    span *= 2
             counters[1] += scored
