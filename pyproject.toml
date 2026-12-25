@@ -40,6 +40,8 @@ select = ["E", "F", "W", "I", "B", "UP", "S"]
 [tool.ruff.lint.per-file-ignores]
 # S603: the tests start this project's own interpreter with a fixed argv.
 "tests/*" = ["S101", "S311", "S603"]
+# The hand-written sample dump in this test has one long line of wiki markup.
+"tests/test_wiki_script.py" = ["S101", "E501"]
 # Seeded pseudo-random numbers drive the differential test harness and the
 # benchmark sampling. Nothing here is security sensitive.
 "findex/difftest.py" = ["S311"]
