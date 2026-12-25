@@ -456,10 +456,10 @@ def _scenario(report: SeedReport, path: str, seed: int, queries: int) -> None:
                 writer.commit()
                 model.commit()
                 names = writer.segment_names()
-                for merged, _ in writer.maybe_merge():
+                for merged, new_name in writer.maybe_merge():
                     start = names.index(merged[0])
                     model.merge(start, len(merged))
-                    names = writer.segment_names()
+                    names[start : start + len(merged)] = [new_name] if new_name else []
             else:
                 writer.force_merge()
                 model.commit()

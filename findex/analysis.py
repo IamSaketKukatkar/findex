@@ -87,7 +87,9 @@ class Analyzer:
 
     @classmethod
     def from_config(cls, config: dict[str, object]) -> Analyzer:
-        return cls(stem=bool(config.get("stem", True)), stopwords=bool(config.get("stopwords", True)))
+        return cls(
+            stem=bool(config.get("stem", True)), stopwords=bool(config.get("stopwords", True))
+        )
 
     # -- one token --------------------------------------------------------
     def term(self, raw: str) -> str:
