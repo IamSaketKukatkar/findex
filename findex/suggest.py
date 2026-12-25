@@ -144,8 +144,11 @@ def did_you_mean(reader: IndexReader, text: str, max_distance: int = 2) -> str |
     out = []
     for raw in text.split():
         core = raw.strip("\"'()^*:.,;!?")
+        # A prefix such as elect* is not a whole word, so it is never "misspelled".
+        is_prefix = raw.rstrip("\"')").endswith("*")
         if (
             core
+            and not is_prefix
             and core.isalpha()
             and len(core) >= 3
             and core not in ("AND", "OR", "NOT")

@@ -95,6 +95,8 @@ def test_common_words_win_ties_and_exact_matches_come_first(tmp_path):
         assert did_you_mean(reader, '"serach" AND the') == '"search" AND the'
         assert did_you_mean(reader, "search") is None
         assert did_you_mean(reader, "qqqqqqqqqq") is None
+        assert did_you_mean(reader, "serac*") is None
+        assert did_you_mean(reader, "(serac*)") is None
 
 
 def test_argument_validation(words_index):
