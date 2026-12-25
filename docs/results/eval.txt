@@ -1,0 +1,72 @@
+dataset: data/scifact (5,183 documents, 300 judged queries, layout flat)
+indexed in 6.57 s, index size 6,177,794 bytes
+BM25 k1=0.9 b=0.4
+nDCG@10      0.6759
+Recall@100   0.9287
+Recall@1000  0.9767
+MRR@10       0.6420
+search time  5.17 s for 300 queries at k=1000
+MaxScore vs exhaustive: 900 comparisons, 0 mismatches; postings scored 2,601,085 vs 4,244,310
+dataset: data/scifact (5,183 documents, 300 judged queries, layout flat)
+BM25 k1=1.2 b=0.75
+nDCG@10      0.6827
+Recall@100   0.9276
+Recall@1000  0.9767
+MRR@10       0.6455
+search time  5.30 s for 300 queries at k=1000
+MaxScore vs exhaustive: 900 comparisons, 0 mismatches; postings scored 2,669,470 vs 4,244,310
+
+dataset: data/scifact (5,183 documents, 300 judged queries, layout fields)
+indexed in 6.93 s, index size 6,389,327 bytes
+BM25 k1=0.9 b=0.4
+nDCG@10      0.6637
+Recall@100   0.9076
+Recall@1000  0.9800
+MRR@10       0.6266
+search time  6.02 s for 300 queries at k=1000
+MaxScore vs exhaustive: 900 comparisons, 0 mismatches; postings scored 2,970,068 vs 4,848,723
+dataset: data/scifact (5,183 documents, 300 judged queries, layout fields)
+BM25 k1=1.2 b=0.75
+nDCG@10      0.6677
+Recall@100   0.9076
+Recall@1000  0.9800
+MRR@10       0.6302
+search time  3.70 s for 300 queries at k=1000
+MaxScore vs exhaustive: 900 comparisons, 0 mismatches; postings scored 3,044,668 vs 4,848,723
+
+dataset: data/nfcorpus (3,633 documents, 323 judged queries, layout flat)
+indexed in 2.88 s, index size 4,553,203 bytes
+BM25 k1=0.9 b=0.4
+nDCG@10      0.3206
+Recall@100   0.2459
+Recall@1000  0.3717
+MRR@10       0.5228
+search time  0.64 s for 323 queries at k=1000
+MaxScore vs exhaustive: 969 comparisons, 0 mismatches; postings scored 499,855 vs 675,330
+dataset: data/nfcorpus (3,633 documents, 323 judged queries, layout flat)
+BM25 k1=1.2 b=0.75
+nDCG@10      0.3223
+Recall@100   0.2463
+Recall@1000  0.3733
+MRR@10       0.5270
+search time  0.73 s for 323 queries at k=1000
+MaxScore vs exhaustive: 969 comparisons, 0 mismatches; postings scored 505,803 vs 675,330
+
+dataset: data/nfcorpus (3,633 documents, 323 judged queries, layout fields)
+indexed in 2.83 s, index size 4,685,913 bytes
+BM25 k1=0.9 b=0.4
+nDCG@10      0.3247
+Recall@100   0.2493
+Recall@1000  0.3727
+MRR@10       0.5318
+search time  0.73 s for 323 queries at k=1000
+MaxScore vs exhaustive: 969 comparisons, 0 mismatches; postings scored 561,531 vs 791,391
+dataset: data/nfcorpus (3,633 documents, 323 judged queries, layout fields)
+BM25 k1=1.2 b=0.75
+nDCG@10      0.3241
+Recall@100   0.2525
+Recall@1000  0.3728
+MRR@10       0.5301
+search time  0.82 s for 323 queries at k=1000
+MaxScore vs exhaustive: 969 comparisons, 0 mismatches; postings scored 569,731 vs 791,391
+

@@ -1,0 +1,48 @@
+planted bug: varint_boundary (codec: a value of exactly 128 (or 16384, ...) loses its top byte)
+100 seeds, 18,726 documents indexed, 559 index operations, 11,372 queries, 42,195 comparisons in 5.4 s
+seed 0: engine raised CodecError: expected 128 integers but 128 bytes are left over (codec.py:115)
+seed 1: engine raised CodecError: expected 128 integers but 128 bytes are left over (codec.py:115)
+seed 6: engine raised CodecError: expected 128 integers but 128 bytes are left over (codec.py:115)
+FAIL: 36 seed(s) disagree with the reference
+planted bug: skip_off_by_one (postings: the skip table lands one block too far when the target is the last document of a block)
+100 seeds, 27,033 documents indexed, 669 index operations, 15,207 queries, 56,515 comparisons in 15.6 s
+seed 0: step 3: query '((database scoring network fastest apples) body:connected)' (k=3, k1=1.5, b=0.0, boosts={}, default_and=False): mode maxscore disagrees with mode tree
+seed 9: step 0: query '("connected indexes a indexes"^3.25 OR (title:block^3.25 AND title:brown AND "indexes москва"^2))' (k=5, k1=1.2, b=0.75, boosts={'title': 2.0}, default_and=False): engine reports 2 matches, reference 3
+seed 15: step 2: query 'title:engine' (k=50, k1=0.9, b=0.4, boosts={}, default_and=False): mode maxscore disagrees with mode tree
+FAIL: 10 seed(s) disagree with the reference
+planted bug: maxscore_prune (MaxScore: upper bounds are 20% too low, so real results get pruned)
+100 seeds, 20,607 documents indexed, 478 index operations, 8,590 queries, 31,794 comparisons in 5.5 s
+seed 0: step 3: query '(connected connected connected)' (k=5, k1=1.5, b=0.0, boosts={}, default_and=False): mode maxscore disagrees with mode tree
+seed 1: step 1: query 'arts' (k=10, k1=1.2, b=0.75, boosts={}, default_and=False): mode maxscore disagrees with mode tree
+seed 2: step 8: query '(state state)' (k=10, k1=0.9, b=0.4, boosts={}, default_and=False): mode maxscore disagrees with mode tree
+FAIL: 79 seed(s) disagree with the reference
+planted bug: tie_break (top-k: a later document with an equal score replaces an earlier one)
+100 seeds, 12,703 documents indexed, 220 index operations, 1,032 queries, 3,746 comparisons in 1.8 s
+seed 0: step 2: query 'body:tree' (k=10, k1=1.5, b=0.0, boosts={}, default_and=False): the top 10 is not the start of the complete ranking
+seed 1: step 0: query 'body:ar*' (k=5, k1=2.0, b=1.0, boosts={}, default_and=True): the top 5 is not the start of the complete ranking
+seed 2: step 1: query '(-(title:scores^3.25 AND (relation^3.25 AND state^3.25 AND body:relation^2) AND NOT title:file^3.25))' (k=5, k1=2.0, b=1.0, boosts={'title': 0.5, 'body': 1.5}, default_and=False): the top 5 is not the start of the complete ranking
+FAIL: 100 seed(s) disagree with the reference
+planted bug: phrase_gap (phrase: the gap left by a removed stop word is ignored)
+100 seeds, 15,106 documents indexed, 342 index operations, 5,246 queries, 19,290 comparisons in 4.3 s
+seed 0: step 2: query '((connected) AND "scoring in graph scoring")' (k=2, k1=1.5, b=0.0, boosts={}, default_and=False): engine reports 1 matches, reference 2
+seed 1: step 0: query '"scores arts computer in scores"^0.5' (k=1, k1=2.0, b=1.0, boosts={}, default_and=True): engine reports 0 matches, reference 1
+seed 3: step 4: query '(café AND body:files^0.5 AND NOT body:"computer the computer files")' (k=3, k1=2.0, b=1.0, boosts={'title': 2.0}, default_and=False): engine reports 25 matches, reference 27
+FAIL: 85 seed(s) disagree with the reference
+planted bug: merge_remap (merge: document numbers are not renumbered after dropping deleted documents)
+100 seeds, 26,863 documents indexed, 569 index operations, 11,288 queries, 41,876 comparisons in 15.0 s
+seed 4: engine raised IndexError: array index out of range (segment.py:175)
+seed 6: engine raised IndexError: array index out of range (segment.py:175)
+seed 7: engine raised ValueError: cannot encode a negative number (-26) (codec.py:50)
+FAIL: 52 seed(s) disagree with the reference
+planted bug: local_avgdl (BM25: average length is taken from one segment, not the whole index)
+100 seeds, 23,129 documents indexed, 525 index operations, 8,882 queries, 32,798 comparisons in 11.0 s
+seed 1: step 1: query 'title:networks^2' (k=5, k1=1.2, b=0.75, boosts={}, default_and=False): document 10 scores 2.623826146218586, reference 2.603978994357695
+seed 2: step 8: query '(((body:trees AND title:files^3.25 AND NOT body:dog^2) OR (हिन्दी AND state AND title:state^3.25)) ("relation engines in jump in state" OR jump^0.5 OR (state^0.5 AND state^0.5)))' (k=1000, k1=0.9, b=0.4, boosts={}, default_and=False): document 42 scores 5.016206499288062, reference 5.043621855597962
+seed 3: step 3: query '(body:computer OR NOT body:re*)' (k=2, k1=1.2, b=0.75, boosts={}, default_and=True): document 29 scores 0.606984358499739, reference 0.5885103137601523
+FAIL: 69 seed(s) disagree with the reference
+planted bug: prefix_first_block (prefix: only the first dictionary block of a prefix range is read)
+100 seeds, 18,935 documents indexed, 403 index operations, 6,321 queries, 23,395 comparisons in 7.1 s
+seed 3: step 1: query 'fil*^2' (k=3, k1=0.0, b=0.5, boosts={'title': 2.0}, default_and=False): engine reports 7 matches, reference 19
+seed 4: step 1: query 'a*' (k=50, k1=1.2, b=0.75, boosts={}, default_and=False): engine reports 1 matches, reference 13
+seed 5: step 2: query 's*' (k=1000, k1=1.2, b=0.75, boosts={'title': 0.5, 'body': 1.5}, default_and=False): engine reports 7 matches, reference 10
+FAIL: 87 seed(s) disagree with the reference

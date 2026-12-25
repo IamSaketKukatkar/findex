@@ -1,0 +1,57 @@
+## 06:41:16 load: { 11.14 29.42 33.08 } | bench wiki/title-queries.txt -k 10 --repeats 3
+1,000 queries, top 10, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore          1.41      5.60     14.35     22.58      2.24         2,516,213
+exhaustive        1.28     15.49     49.88     81.91      5.25        11,733,873
+queries where the two modes disagree: 0
+## 06:41:49 load: { 9.91 27.38 32.21 } | bench scifact/queries.jsonl -k 10 --repeats 3
+1,109 queries, top 10, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore          7.22     17.65     33.87     51.59      9.09        12,074,712
+exhaustive       16.81     51.81     89.27    133.05     23.03        64,887,205
+queries where the two modes disagree: 0
+## 06:44:14 load: { 6.64 19.40 28.21 } | bench nfcorpus/queries.jsonl -k 10 --repeats 3
+3,237 queries, top 10, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore          1.16      5.78     13.10     32.23      2.19         9,563,977
+exhaustive        1.89     21.25     55.67     85.62      6.81        51,584,997
+queries where the two modes disagree: 0
+## 06:46:13 load: { 6.90 15.32 25.42 } | bench wiki/title-queries.txt -k 100 --repeats 1
+1,000 queries, top 100, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore          2.54      8.77     20.27     35.66      3.75         4,608,337
+exhaustive        1.56     12.47     43.15     62.49      4.78        11,733,873
+queries where the two modes disagree: 0
+## 06:46:31 load: { 6.49 14.68 24.96 } | bench scifact/queries.jsonl -k 100 --repeats 1
+1,109 queries, top 100, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore         10.93     24.91     45.09     58.59     13.22        21,206,970
+exhaustive       15.87     48.51     79.94    100.45     21.00        64,887,205
+queries where the two modes disagree: 0
+## 06:47:51 load: { 8.94 13.28 23.54 } | bench nfcorpus/queries.jsonl -k 100 --repeats 1
+3,237 queries, top 100, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore          2.36      9.88     19.95     42.59      3.85        18,383,780
+exhaustive        1.88     17.25     44.37     69.58      5.77        51,584,997
+queries where the two modes disagree: 0
+## 06:48:53 load: { 6.29 11.68 22.19 } | bench wiki/title-queries.txt -k 1000 --repeats 1
+1,000 queries, top 1000, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore          4.11     17.36     34.31     50.42      6.85         8,007,709
+exhaustive        2.63     15.00     42.98     56.75      5.72        11,733,873
+queries where the two modes disagree: 0
+## 06:49:18 load: { 5.57 11.08 21.66 } | bench scifact/queries.jsonl -k 1000 --repeats 1
+1,109 queries, top 1000, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore         21.66     46.39     73.38     88.26     25.22        36,768,355
+exhaustive       15.57     42.72     68.97     88.00     19.86        64,887,205
+queries where the two modes disagree: 0
+## 06:51:01 load: { 5.04 9.38 19.83 } | bench nfcorpus/queries.jsonl -k 1000 --repeats 1
+3,237 queries, top 1000, 286,868 documents in 1 segment(s), index 258,953,903 bytes
+mode            p50 ms    p90 ms    p99 ms    max ms   mean ms   postings scored
+maxscore          4.82     19.97     37.02     69.08      7.66        31,770,962
+exhaustive        2.82     18.41     46.83     86.72      6.53        51,584,997
+queries where the two modes disagree: 0
+## end 06:52:30 load: { 4.61 8.05 18.26 }
+ -InternalBattery-0 (id=7209059)	32%; charging; 3:45 remaining present: true
+ lowpowermode         0

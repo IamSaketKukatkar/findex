@@ -1,0 +1,28 @@
+$ findex index wiki-index simplewiki.jsonl      # 2026-12-25 06:01, 1-minute load average 10.19
+indexed 286,868 documents in 274.90 s (1,044 docs/s); the index now holds 286,868 documents in 13 segment(s), 280,315,532 bytes
+      275.14 real       184.65 user         1.85 sys
+           243728384  maximum resident set size
+
+$ findex merge wiki-index                      # 06:09, 1-minute load average 17.69
+merged 13 segment(s) into 1
+       37.80 real        35.92 user         0.71 sys
+           411697152  maximum resident set size
+
+$ findex stats wiki-index
+index: wiki-index
+documents: 286,868 live, 0 deleted and waiting for a merge
+size: 258,953,903 bytes in 1 segment(s)
+analyzer: stemming on, stop words removed
+
+field              documents        tokens  avg length
+text                 286,868    37,880,429      132.05
+title                286,844       667,392        2.33
+
+segment           docs  deleted      terms         bytes
+seg_000014     286,868        0  1,931,499   258,953,903
+
+bytes by part: stored 126,124,801, doc 55,689,357, pos 51,674,999, dict 19,228,506, ids 2,900,054, lens 2,294,944, dictidx 992,579, storedidx 48,111
+
+$ findex verify wiki-index
+checked 8 sections in 1 segment(s), 258,953,903 bytes
+OK: every checksum matches

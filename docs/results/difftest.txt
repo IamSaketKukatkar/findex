@@ -1,0 +1,2 @@
+2,000 seeds, 591,884 documents indexed, 13,943 index operations, 320,600 queries, 1,193,752 comparisons in 289.1 s
+OK: 0 mismatches
